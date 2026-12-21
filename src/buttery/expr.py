@@ -31,7 +31,7 @@ OpName = Literal[
 
 @dataclass(frozen=True)
 class Kind:
-    """Field marker: which kind of animatable value a property holds ('number' or 'color')."""
+    """Field marker: which kind of animatable value a property holds ('number', 'color' or 'points')."""
 
     kind: str
 
@@ -354,6 +354,10 @@ def keyframes(keys: Any, ease: EaseSpec = "linear") -> Tween:
 
 def iter_nodes(expr: Any) -> Iterator[Any]:
     """Depth-first walk over an expression tree (yields floats, Refs, Ops, Tweens)."""
+    if isinstance(expr, (list, tuple)):  # a list-valued property, e.g. a polyline's points
+        for item in expr:
+            yield from iter_nodes(item)
+        return
     yield expr
     if isinstance(expr, Op):
         for a in expr.args:

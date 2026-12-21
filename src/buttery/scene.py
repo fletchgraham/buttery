@@ -136,7 +136,7 @@ class Scene(BaseModel):
                     if isinstance(node, Tween):
                         if kind == "color" and not node.is_color:
                             errors.append(SceneError(path=ppath, message="tween on a color property needs color keys, e.g. [[0, \"red\"], [1, \"blue\"]]", object=obj.id, property=prop))
-                        elif kind == "number" and node.is_color:
+                        elif kind != "color" and node.is_color:
                             errors.append(SceneError(path=ppath, message="tween on a numeric property needs numeric keys", object=obj.id, property=prop))
                     elif isinstance(node, Ref) and node.path != "t":
                         target_id, target_prop = node.object_id, node.prop

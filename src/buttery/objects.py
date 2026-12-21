@@ -26,7 +26,7 @@ class _RefProxy:
                 f"'{self._owner.type}' has no animatable property {name!r}; available: {', '.join(kinds)}"
             )
         if kinds[name] != "number":
-            raise AttributeError(f"cannot reference {name!r}: only numeric properties can be referenced")
+            raise AttributeError(f"cannot reference {name!r}: only numeric properties can be referenced")  # not colors, not points
         return Ref(f"{self._owner.id}.{name}")
 
 
@@ -106,6 +106,29 @@ class Line(SceneObject):
     y2: Expr = 0.0
     stroke: ColorExpr = "white"
     stroke_width: Expr = 0.05
+
+
+PointsExpr = Annotated[list[tuple[Expr, Expr]], Field(min_length=2), Kind("points")]
+
+
+class Polyline(SceneObject):
+    """A path through `points`, each an [x, y] pair of expressions, so the shape itself can animate.
+
+    Open and stroked by default; `closed` joins the last point to the first, and with a `fill` that is a polygon.
+    `smooth` runs a curve through the points (Catmull-Rom) instead of straight segments. `start` and `end` trim
+    the stroke to that part of its length, 0..1, so tweening `end` from 0 to 1 draws the line on. The fill is
+    not trimmed. Points cannot be referenced from other objects.
+    """
+
+    type: Literal["polyline"] = "polyline"
+    points: PointsExpr
+    closed: bool = False
+    smooth: bool = False
+    fill: ColorExpr = None
+    stroke: ColorExpr = "white"
+    stroke_width: Expr = 0.05
+    start: Expr = 0.0
+    end: Expr = 1.0
 
 
 class Text(SceneObject):
@@ -254,13 +277,14 @@ class Group(SceneObject):
         return self
 
 
-AnyObject = Annotated[Union[Circle, Rect, Line, Text, Code, Group], Field(discriminator="type")]
+AnyObject = Annotated[Union[Circle, Rect, Line, Polyline, Text, Code, Group], Field(discriminator="type")]
 
 Group.model_rebuild()
 
 OBJECT_TYPES: dict[str, type[SceneObject]] = {
-    "circle": Circle, "rect": Rect, "line": Line, "text": Text, "code": Code, "span": Span, "group": Group,
-}
+    "circle": Circle, "rect": Rect, "line": Line, "polyline": Polyline, "text": Text, "code": Code, "span": Span,
+    "group": Group,
+}  # fmt: skip
 
 
 def walk(objects: list[SceneObject], path: str = "objects") -> Iterator[tuple[SceneObject, str]]:
@@ -274,4 +298,7 @@ def walk(objects: list[SceneObject], path: str = "objects") -> Iterator[tuple[Sc
             yield from walk(obj.spans, f"{p}.spans")
 
 
-__all__ = ["AnyObject", "Circle", "Code", "Group", "Line", "OBJECT_TYPES", "Rect", "SceneObject", "Span", "Text", "walk"]
+__all__ = [
+    "AnyObject", "Circle", "Code", "Group", "Line", "OBJECT_TYPES", "Polyline", "Rect", "SceneObject", "Span", "Text",
+    "walk",
+]  # fmt: skip

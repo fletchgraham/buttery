@@ -17,13 +17,13 @@ from .errors import EvalError, RenderError, SceneError, SceneValidationError
 from .expr import (
     Op, Ref, T, Tween, clamp, cos, exp, keyframes, max_, min_, noise, pow_, ref, ringing, sin, smoothstep, tween,
 )  # fmt: skip
-from .objects import Circle, Code, Group, Line, Rect, SceneObject, Span, Text
+from .objects import Circle, Code, Group, Line, Polyline, Rect, SceneObject, Span, Text
 from .scene import Scene
 
 __version__ = "0.1.0"
 
 __all__ = [
-    "Circle", "Code", "EvalError", "Group", "Line", "Op", "Rect", "Ref", "RenderError", "Scene", "SceneError",
+    "Circle", "Code", "EvalError", "Group", "Line", "Op", "Polyline", "Rect", "Ref", "RenderError", "Scene", "SceneError",
     "SceneObject", "SceneValidationError", "Span", "T", "Text", "Tween", "clamp", "cos", "exp", "keyframes", "max_",
     "min_", "noise", "pow_", "ref", "ringing", "sin", "smoothstep", "tween",
 ]

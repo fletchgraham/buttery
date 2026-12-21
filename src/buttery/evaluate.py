@@ -72,6 +72,9 @@ def compile_expr(expr: Any) -> Fn:
         return lambda env: env[key]
     if isinstance(expr, Tween):
         return compile_tween(expr)
+    if isinstance(expr, (list, tuple)):  # list-valued property: one node that resolves to nested lists
+        items = [compile_expr(a) for a in expr]
+        return lambda env: [f(env) for f in items]
     if isinstance(expr, Op):
         fns = [compile_expr(a) for a in expr.args]
         func = OP_FUNCS[expr.op]
