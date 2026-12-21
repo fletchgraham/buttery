@@ -60,9 +60,28 @@ class Rasterizer:
     # ------------------------------------------------------------------ public
 
     def draw(self, t: float) -> None:
-        state = self.compiled.state(t)
         c = self.canvas
         c.clear(self.bg)
+        slit = self.scene.slit_scan
+        if slit is None or slit.delay == 0.0:
+            self._draw_state(t)
+            return
+        # Slit-scan: one clipped draw per band, each at its own time.
+        along_y = slit.axis == "y"
+        size = self.height if along_y else self.width
+        band = max(1, round(slit.band * self.px))
+        for lo in range(0, size, band):
+            mid = lo + band / 2.0
+            coord = (self.height / 2.0 - mid) / self.px if along_y else (mid - self.width / 2.0) / self.px
+            d = coord - slit.origin
+            c.save()
+            c.clipRect(skia.Rect.MakeLTRB(0, lo, self.width, lo + band) if along_y else skia.Rect.MakeLTRB(lo, 0, lo + band, self.height))
+            self._draw_state(t - slit.delay * (abs(d) if slit.mirror else d))
+            c.restore()
+
+    def _draw_state(self, t: float) -> None:
+        state = self.compiled.state(t)
+        c = self.canvas
         c.save()
         c.translate(self.width / 2.0, self.height / 2.0)
         c.scale(self.px, -self.px)  # world units, y up
