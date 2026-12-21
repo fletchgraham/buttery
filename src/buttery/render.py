@@ -60,9 +60,28 @@ class Rasterizer:
     # ------------------------------------------------------------------ public
 
     def draw(self, t: float) -> None:
-        state = self.compiled.state(t)
         c = self.canvas
         c.clear(self.bg)
+        slit = self.scene.slit_scan
+        if slit is None or slit.delay == 0.0:
+            self._draw_state(t)
+            return
+        # Slit-scan: one clipped draw per band, each at its own time.
+        along_y = slit.axis == "y"
+        size = self.height if along_y else self.width
+        band = max(1, round(slit.band * self.px))
+        for lo in range(0, size, band):
+            mid = lo + band / 2.0
+            coord = (self.height / 2.0 - mid) / self.px if along_y else (mid - self.width / 2.0) / self.px
+            d = coord - slit.origin
+            c.save()
+            c.clipRect(skia.Rect.MakeLTRB(0, lo, self.width, lo + band) if along_y else skia.Rect.MakeLTRB(lo, 0, lo + band, self.height))
+            self._draw_state(t - slit.delay * (abs(d) if slit.mirror else d))
+            c.restore()
+
+    def _draw_state(self, t: float) -> None:
+        state = self.compiled.state(t)
+        c = self.canvas
         c.save()
         c.translate(self.width / 2.0, self.height / 2.0)
         c.scale(self.px, -self.px)  # world units, y up
@@ -112,6 +131,8 @@ class Rasterizer:
             if o["stroke"] is not None and o["stroke_width"] > 0:
                 p = self._paint(o["stroke"], a, stroke_width=o["stroke_width"])
                 c.drawLine(o["x1"], o["y1"], o["x2"], o["y2"], p)
+        elif kind == "polyline":
+            self._draw_polyline(o, a)
         elif kind == "text":
             self._draw_text(o, a)
         elif kind == "code":
@@ -120,8 +141,10 @@ class Rasterizer:
             c.save()
             c.translate(o["x"], o["y"])
             c.rotate(o["rotation"])
+            if o["skew"]:
+                c.skew(math.tan(math.radians(o["skew"])), 0.0)
             s = o["scale"]
-            c.scale(s, s)
+            c.scale(s * o["scale_x"], s * o["scale_y"])
             if a < 1.0:
                 c.saveLayerAlpha(None, int(round(a * 255)))
                 for child in o["children"]:
@@ -137,6 +160,21 @@ class Rasterizer:
             draw(self._paint(o["fill"], a))
         if o["stroke"] is not None and o["stroke_width"] > 0:
             draw(self._paint(o["stroke"], a, stroke_width=o["stroke_width"]))
+
+    def _draw_polyline(self, o: dict[str, Any], a: float) -> None:
+        path = polyline_path(o["points"], o["closed"], o["smooth"])
+        c = self.canvas
+        if o["fill"] is not None:
+            c.drawPath(path, self._paint(o["fill"], a))
+        if o["stroke"] is None or o["stroke_width"] <= 0:
+            return
+        paint = self._paint(o["stroke"], a, stroke_width=o["stroke_width"])
+        start, end = _clamp01(o["start"]), _clamp01(o["end"])
+        if end <= start:
+            return
+        if start > 0.0 or end < 1.0:
+            paint.setPathEffect(skia.TrimPathEffect.Make(start, end))
+        c.drawPath(path, paint)
 
     def _draw_text(self, o: dict[str, Any], a: float) -> None:
         content = o["content"]
@@ -269,6 +307,27 @@ def wrap_lines(content: str, measure: Callable[[str], float], max_width: float |
                 line = trial
         out.append(line)
     return out
+
+
+def polyline_path(points: list[list[float]], closed: bool, smooth: bool) -> skia.Path:
+    """Straight segments through the points, or with `smooth` a Catmull-Rom curve through them as cubics."""
+    path = skia.Path()
+    n = len(points)
+    path.moveTo(*points[0])
+    if not smooth or n < 3:
+        for x, y in points[1:]:
+            path.lineTo(x, y)
+    else:
+        # neighbours of an end point: the far end when closed, the end point again when open
+        def at(i: int) -> list[float]:
+            return points[i % n] if closed else points[min(max(i, 0), n - 1)]
+
+        for i in range(n if closed else n - 1):
+            (x0, y0), (x1, y1), (x2, y2), (x3, y3) = at(i - 1), at(i), at(i + 1), at(i + 2)
+            path.cubicTo(x1 + (x2 - x0) / 6.0, y1 + (y2 - y0) / 6.0, x2 - (x3 - x1) / 6.0, y2 - (y3 - y1) / 6.0, x2, y2)
+    if closed:
+        path.close()
+    return path
 
 
 DEFAULT_FONTS = ("Helvetica Neue", "Helvetica", "Arial", "DejaVu Sans", "Liberation Sans")

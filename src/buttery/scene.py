@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterator
+from typing import TYPE_CHECKING, Any, Iterator, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from pydantic_core import PydanticCustomError
@@ -19,6 +19,26 @@ if TYPE_CHECKING:
     from .render import RenderResult
 
 
+class SlitScan(BaseModel):
+    """Render effect: the frame is cut into thin bands and each band shows the scene at its own time.
+
+    A band at coordinate c along `axis` (world units; y is up, x is right) is drawn at time
+    `t - delay * (c - origin)`, or with `mirror` at `t - delay * abs(c - origin)`. So with the default axis a
+    positive `delay` makes the top of the frame lag the bottom, a negative one makes it lead, and `mirror`
+    makes the band at `origin` lead (or lag) both sides. Anything that moves is sheared along the bands by
+    its speed times the lag; anything that holds still is untouched. Because `state(t)` is a pure function of
+    time this is exact, not a post effect. `state` and the `state` tool are not affected, only rendering.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    delay: float = Field(description="Seconds of lag per world unit along the axis.")
+    axis: Literal["y", "x"] = Field(default="y", description="'y': horizontal bands stacked bottom to top. 'x': vertical bands, left to right.")
+    origin: float = Field(default=0.0, description="World coordinate of the band that is drawn at exactly t.")
+    mirror: bool = Field(default=False, description="Lag grows with the distance from origin in both directions.")
+    band: float = Field(default=0.05, gt=0, description="Band thickness in world units (at least one pixel).")
+
+
 class Scene(BaseModel):
     """A 2D scene. World units, origin at center, y up; the view spans `view_width` units."""
 
@@ -29,6 +49,7 @@ class Scene(BaseModel):
     duration: float = Field(gt=0, description="Length in seconds.")
     background: Color = "#111111"
     view_width: float = Field(default=8.0, gt=0, description="How many world units span the frame width.")
+    slit_scan: SlitScan | None = Field(default=None, description="Optional render effect: each band of the frame at its own time.")
     objects: list[AnyObject] = Field(default_factory=list)
 
     # ------------------------------------------------------------------ authoring
@@ -136,7 +157,7 @@ class Scene(BaseModel):
                     if isinstance(node, Tween):
                         if kind == "color" and not node.is_color:
                             errors.append(SceneError(path=ppath, message="tween on a color property needs color keys, e.g. [[0, \"red\"], [1, \"blue\"]]", object=obj.id, property=prop))
-                        elif kind == "number" and node.is_color:
+                        elif kind != "color" and node.is_color:
                             errors.append(SceneError(path=ppath, message="tween on a numeric property needs numeric keys", object=obj.id, property=prop))
                     elif isinstance(node, Ref) and node.path != "t":
                         target_id, target_prop = node.object_id, node.prop
@@ -215,4 +236,4 @@ def _find_cycle(edges: dict[str, set[str]]) -> list[str] | None:
     return None
 
 
-__all__ = ["Scene"]
+__all__ = ["Scene", "SlitScan"]

@@ -54,7 +54,7 @@ def test_arity_checked():
     with pytest.raises(ValidationError):
         Op(op="neg", args=[1, 2])
     with pytest.raises(ValidationError):
-        Op(op="pow", args=[1, 2])
+        Op(op="sqrt", args=[1, 2])  # not an op
 
 
 def test_variadic_ops():

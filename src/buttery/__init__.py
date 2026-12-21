@@ -14,14 +14,16 @@
 """
 
 from .errors import EvalError, RenderError, SceneError, SceneValidationError
-from .expr import Op, Ref, T, Tween, clamp, cos, keyframes, max_, min_, noise, ref, sin, smoothstep, tween
-from .objects import Circle, Code, Group, Line, Rect, SceneObject, Span, Text
-from .scene import Scene
+from .expr import (
+    Op, Ref, T, Tween, clamp, cos, exp, keyframes, max_, min_, noise, pow_, ref, ringing, sin, smoothstep, tween,
+)  # fmt: skip
+from .objects import Circle, Code, Group, Line, Polyline, Rect, SceneObject, Span, Text
+from .scene import Scene, SlitScan
 
 __version__ = "0.1.0"
 
 __all__ = [
-    "Circle", "Code", "EvalError", "Group", "Line", "Op", "Rect", "Ref", "RenderError", "Scene", "SceneError",
-    "SceneObject", "SceneValidationError", "Span", "T", "Text", "Tween", "clamp", "cos", "keyframes", "max_", "min_",
-    "noise", "ref", "sin", "smoothstep", "tween",
+    "Circle", "Code", "EvalError", "Group", "Line", "Op", "Polyline", "Rect", "Ref", "RenderError", "Scene", "SceneError", "SlitScan",
+    "SceneObject", "SceneValidationError", "Span", "T", "Text", "Tween", "clamp", "cos", "exp", "keyframes", "max_",
+    "min_", "noise", "pow_", "ref", "ringing", "sin", "smoothstep", "tween",
 ]

@@ -7,7 +7,7 @@ Grammar:
     primary := NUMBER | IDENT | IDENT '(' expr (',' expr)* ')' | '(' expr ')'
     IDENT   := name | name '.' name      (name = [A-Za-z_][A-Za-z0-9_]*)
 
-Functions: sin cos abs min max clamp smoothstep noise. Constants: pi, tau.
+Functions: sin cos abs exp pow min max clamp smoothstep noise. Constants: pi, tau.
 Constant sub-expressions are folded.
 """
 
@@ -26,7 +26,7 @@ _TOKEN = re.compile(
 )
 
 _CONSTANTS = {"pi": math.pi, "tau": math.tau}
-_FUNCS = {"sin", "cos", "abs", "min", "max", "clamp", "smoothstep", "noise"}
+_FUNCS = {"sin", "cos", "abs", "exp", "pow", "min", "max", "clamp", "smoothstep", "noise"}
 
 
 def _tokenize(src: str) -> list[tuple[str, str, int]]:

@@ -30,10 +30,14 @@ can also be assigned after construction.
 Circle("dot", x=0, y=0, r=0.5, fill="white", stroke=None, stroke_width=0.05, opacity=1)
 Rect("box", x=0, y=0, w=1, h=1, corner_radius=0, rotation=0, fill="white")
 Line("edge", x1=-1, y1=0, x2=1, y2=0, stroke="white", stroke_width=0.05)
+Polyline("wave", points=[(-3, 0), (0, sin(3 * T)), (3, 0)], smooth=True, closed=False, fill=None, start=0, end=1)
 Text("label", content="Hello", x=0, y=0, size=0.5, fill="white", align="center", max_width=None)
 Code("fn", content="def f(x):\n    return x + 1", size=0.34, theme="default", spans=[...])
-Group("tree", x=0, y=0, rotation=0, scale=1, children=[...])
+Group("tree", x=0, y=0, rotation=0, scale=1, scale_x=1, scale_y=1, skew=0, children=[...])
 ```
+
+Every object also takes `delay=` in seconds: its expressions see `t - delay`, and delays add up through groups.
+`Group("row3", delay=0.45, children=[...])` plays the same motion as the other rows, 0.45 s later.
 
 The [Scenes](scenes.md#primitives) page lists every property of every type. Ids are global, including inside
 groups, and errors quote them.
@@ -51,8 +55,17 @@ box.rotation = 8 * noise(2 * T)
 ball.y = -0.5 + 0.9 * abs(sin(4 * T))
 ```
 
-Available functions: `sin cos abs min_ max_ clamp smoothstep noise`. `min_` and `max_` have trailing
-underscores so they do not shadow the builtins; the JSON ops are `min` and `max`.
+Available functions: `sin cos abs exp pow_ min_ max_ clamp smoothstep noise`. `min_`, `max_` and `pow_` have
+trailing underscores so they do not shadow the builtins; the JSON ops are `min`, `max` and `pow`. The `**`
+operator builds a `pow` too: `T ** 2`.
+
+`ringing(at, hz, decay)` is a damped wave that starts at time `at`: `exp(-decay * s) * sin(tau * hz * s)` with
+`s` the seconds since `at`, and zero before it. Scale it and add it to something that has just arrived. It is
+sugar: the JSON holds plain ops.
+
+```python
+box.w = tween(1, 2, at=1, dur=0.15, ease="out_quad") + 0.2 * ringing(at=1.15, hz=3, decay=4)
+```
 
 ## Tweens and keyframes
 
@@ -65,7 +78,15 @@ dot.x = keyframes([(0, -3), (1, 0), (2, 0), (3, 3)], ease="in_out_cubic")
 dot.x = keyframes({0: -3, 1: 0, 2: 0, 3: 3})
 ```
 
-Eases: `linear in_quad out_quad in_out_quad out_cubic in_out_cubic spring`.
+Eases: `linear in_quad out_quad in_out_quad in_cubic out_cubic in_out_cubic in_quint out_quint in_out_quint in_expo out_expo in_out_expo in_out_sine out_back spring`.
+
+An ease can also be a cubic bezier, as four numbers with the meaning of CSS `cubic-bezier()`, and a key can
+carry its own ease for the segment that arrives at it:
+
+```python
+dot.x = tween(-3, 3, at=0.5, dur=1.5, ease=(0.25, 0.1, 0.25, 1.0))
+dot.x = keyframes([(0.5, 0), (1.8, -2, "out_cubic"), (1.95, 0, "out_quad")])   # slow pull, fast release
+```
 
 Colors tween too. `fill` and `stroke` accept a color, `None`, or a tween between colors:
 
@@ -92,6 +113,7 @@ exist or are not numeric.
 
 ```python
 scene = Scene(duration=5, fps=60, size=(1920, 1080), background="#111111", view_width=8)
+scene.slit_scan = SlitScan(delay=0.07, band=0.04)   # optional: each band of the frame at its own time
 scene.add(a, b, c)          # returns the scene, so it chains
 scene.check()               # list of SceneError, empty when the scene is valid
 scene.state(t)              # {"t": t, "objects": [...]} with every property resolved

@@ -48,7 +48,7 @@ class RenderError(RuntimeError):
     """Raised when rasterization or encoding fails."""
 
 
-_TAGS = {"circle", "rect", "line", "text", "code", "span", "group", "num", "ref", "op", "tween", "color"}
+_TAGS = {"circle", "rect", "line", "polyline", "text", "code", "span", "group", "num", "ref", "op", "tween", "color"}
 
 
 def _clean_loc(loc: tuple[Any, ...], raw: Any) -> tuple[tuple[Any, ...], str | None, str | None]:

@@ -50,24 +50,30 @@ so x runs -4..4 and at 16:9 y runs -2.25..2.25. Colors: hex or CSS names. Angles
 }
 ```
 
-Object types and properties (every object needs a unique `id`; `opacity` on all):
+Object types and properties (every object needs a unique `id`; `opacity` on all, and a static `delay` in
+seconds: the object sees `t - delay`, adding up through groups, so a stagger is one number per object):
 
 | type   | properties |
 |--------|-----------|
 | circle | x y r fill stroke stroke_width |
 | rect   | x y w h corner_radius rotation fill stroke stroke_width (x,y is the center) |
 | line   | x1 y1 x2 y2 stroke stroke_width |
+| polyline | points fill stroke stroke_width start end · closed smooth (static) · points is `[[x, y], ...]`, every entry an expression; `closed` + `fill` is a polygon; `smooth` curves through the points; tween `end` 0 -> 1 to draw it on |
 | text   | content font align max_width line_height (static) · x y size fill · newlines in content start new lines; max_width wraps at words |
 | code   | content font char_width line_height theme spans[] (static) · x y size fill · monospace block, top-left at (x,y), fixed grid; `theme: "default"` highlights Python; use spaces not tabs |
 | span   | only inside `code.spans`: line, token (+nth), chars (selectors, static) · fill background opacity · selects by line / Python token / char range; ids are global |
-| group  | x y rotation scale children[] (children ids are global) |
+| group  | x y rotation scale scale_x scale_y skew children[] (children ids are global; skew in degrees leans right) |
 
 Any numeric property accepts: a number · `"t"` · `"<id>.<prop>"` · shorthand `"0.2*sin(6*t)"` ·
 an op node `{"op": "mul", "args": [...]}` · a tween. `fill`/`stroke` accept a color, `null`, or a tween with color keys.
 
-Ops: `add sub mul div neg sin cos abs min max clamp smoothstep noise`. Shorthand knows `pi`, `tau`.
+Ops: `add sub mul div neg sin cos abs exp pow min max clamp smoothstep noise`. Shorthand knows `pi`, `tau`.
 Tween: `{"op": "tween", "keys": [[t, v], ...], "ease": "..."}`; holds first/last value outside its keys.
-Eases: `linear in_quad out_quad in_out_quad out_cubic in_out_cubic spring`.
+A key can be `[t, v, ease]` to ease the segment that arrives at it.
+Eases: `linear in_quad out_quad in_out_quad in_cubic out_cubic in_out_cubic in_quint out_quint in_out_quint in_expo out_expo in_out_expo in_out_sine out_back spring`, or `[x1, y1, x2, y2]` (CSS cubic-bezier).
+Scene effect: `"slit_scan": {"delay": 0.07, "band": 0.04}` draws each thin band of the frame at its own time
+(`axis`, `origin`, `mirror` optional), so fast motion shears. It does not change `state`.
 
-See `reference.md` for recipes (fade in, staggered entrances, orbit, bounce, follow), the code-block section
-(selectors, reveal line by line, highlight then let go), and taste notes.
+See `reference.md` for recipes (fade in, staggered entrances, orbit, bounce, follow, pull and release), the
+code-block section (selectors, reveal line by line, highlight then let go), kinetic type and slit-scan, and
+taste and timing notes.

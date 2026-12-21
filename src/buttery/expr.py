@@ -12,6 +12,7 @@ into the same tree. No eval.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from typing import Annotated, Any, Iterator, Literal, Optional, Union
@@ -20,15 +21,17 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Discriminator, Fiel
 from pydantic_core import core_schema
 
 from .color import Color, parse_color
-from .easing import Ease
+from .easing import EaseSpec
 from .ops import ARITY, check_arity
 
-OpName = Literal["add", "sub", "mul", "div", "neg", "sin", "cos", "abs", "min", "max", "clamp", "smoothstep", "noise"]
+OpName = Literal[
+    "add", "sub", "mul", "div", "neg", "sin", "cos", "abs", "exp", "pow", "min", "max", "clamp", "smoothstep", "noise"
+]  # fmt: skip
 
 
 @dataclass(frozen=True)
 class Kind:
-    """Field marker: which kind of animatable value a property holds ('number' or 'color')."""
+    """Field marker: which kind of animatable value a property holds ('number', 'color' or 'points')."""
 
     kind: str
 
@@ -68,6 +71,12 @@ class _Arith:
 
     def __abs__(self) -> "Op":
         return Op(op="abs", args=[self])
+
+    def __pow__(self, other: Any) -> "Op":
+        return Op(op="pow", args=[self, other])
+
+    def __rpow__(self, other: Any) -> "Op":
+        return Op(op="pow", args=[other, self])
 
 
 _REF_RE = re.compile(r"^(t|[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*)$")
@@ -177,17 +186,22 @@ class Op(_Arith, BaseModel):
 KeyValue = Union[float, str]
 
 
+Key = Union[tuple[float, KeyValue], tuple[float, KeyValue, EaseSpec]]
+
+
 class Tween(_Arith, BaseModel):
     """Keyframed value. Holds the first/last value outside the key range.
 
-    keys: [[time, value], ...] sorted by time. Values are all numbers or all colors.
+    keys: [[time, value], ...] sorted by time. Values are all numbers or all colors. A key may carry a third
+    item, [time, value, ease]: the ease of the segment that arrives at that key, instead of the tween's `ease`.
+    `ease` is a name, or [x1, y1, x2, y2] for a CSS-style cubic bezier.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     op: Literal["tween"] = "tween"
-    keys: list[tuple[float, KeyValue]] = Field(min_length=1)
-    ease: Ease = "linear"
+    keys: list[Key] = Field(min_length=1)
+    ease: EaseSpec = "linear"
 
     @model_validator(mode="after")
     def _check(self) -> "Tween":
@@ -198,8 +212,8 @@ class Tween(_Arith, BaseModel):
         if len(kinds) > 1:
             raise ValueError("tween keys must be all numbers or all colors")
         if kinds == {True}:
-            for _, v in self.keys:
-                parse_color(v)  # type: ignore[arg-type]
+            for key in self.keys:
+                parse_color(key[1])  # type: ignore[arg-type]
         return self
 
     @property
@@ -304,13 +318,32 @@ def noise(x: Any, seed: Any = None) -> Op:
     return Op(op="noise", args=[x] if seed is None else [x, seed])
 
 
-def tween(start: KeyValue, end: KeyValue, at: float = 0.0, dur: float = 1.0, ease: Ease = "linear") -> Tween:
+def exp(x: Any) -> Op:
+    return Op(op="exp", args=[x])
+
+
+def pow_(x: Any, y: Any) -> Op:
+    return Op(op="pow", args=[x, y])
+
+
+def ringing(at: float = 0.0, hz: float = 3.0, decay: float = 4.0) -> Op:
+    """A damped oscillation that starts at time `at`: exp(-decay * s) * sin(tau * hz * s), s = seconds since `at`.
+
+    Zero before `at`, first swing positive, peak a little under 1. `decay` is per second: the swing is down to
+    about 2% after 4 / decay seconds. Scale it and add it to a value that has just arrived:
+    `box.w = tween(1, 2, at=1, dur=0.15) + 0.2 * ringing(at=1.15)`. Plain ops, nothing new in the JSON.
+    """
+    s = max_(T - at, 0)
+    return exp(-decay * s) * sin(math.tau * hz * s)
+
+
+def tween(start: KeyValue, end: KeyValue, at: float = 0.0, dur: float = 1.0, ease: EaseSpec = "linear") -> Tween:
     """Tween from `start` to `end`, beginning at time `at` over `dur` seconds."""
     return Tween(keys=[(at, start), (at + dur, end)], ease=ease)
 
 
-def keyframes(keys: Any, ease: Ease = "linear") -> Tween:
-    """Multi-segment tween. `keys` is [(t, v), ...] or {t: v}."""
+def keyframes(keys: Any, ease: EaseSpec = "linear") -> Tween:
+    """Multi-segment tween. `keys` is [(t, v), ...] or {t: v}; a key can be (t, v, ease) to ease its own segment."""
     if isinstance(keys, dict):
         keys = sorted(keys.items())
     return Tween(keys=list(keys), ease=ease)
@@ -321,6 +354,10 @@ def keyframes(keys: Any, ease: Ease = "linear") -> Tween:
 
 def iter_nodes(expr: Any) -> Iterator[Any]:
     """Depth-first walk over an expression tree (yields floats, Refs, Ops, Tweens)."""
+    if isinstance(expr, (list, tuple)):  # a list-valued property, e.g. a polyline's points
+        for item in expr:
+            yield from iter_nodes(item)
+        return
     yield expr
     if isinstance(expr, Op):
         for a in expr.args:
@@ -338,6 +375,6 @@ def is_static(expr: Any) -> bool:
 
 __all__ = [
     "ARITY", "Color", "ColorExpr", "ColorValue", "Expr", "ExprValue", "Kind", "Op", "OpName", "Ref",
-    "T", "Tween", "clamp", "cos", "deps", "is_static", "iter_nodes", "keyframes", "max_", "min_",
-    "noise", "ref", "sin", "smoothstep", "tween",
+    "T", "Tween", "clamp", "cos", "deps", "exp", "is_static", "iter_nodes", "keyframes", "max_", "min_",
+    "noise", "pow_", "ref", "ringing", "sin", "smoothstep", "tween",
 ]
