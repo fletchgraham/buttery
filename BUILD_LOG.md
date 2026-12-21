@@ -46,3 +46,26 @@ Order of work, bottom up. Each step was smoke-tested before the next.
 - **Syntax theme example** (2026-09-09). `examples/syntax_theme.py`: one block with a custom theme that colors
   all six kinds, a legend that reads each kind's color off the same mapping, and a per-kind beat that pulses
   every token of that kind (one `chars` span per token from `python_tokens`).
+- **Motion toolkit** (2026-12-21). What a kinetic type study needed that buttery did not have, after building
+  it on top of buttery with a custom rasterizer. Decisions:
+  - *Easing*: more named curves (`in_cubic`, the `quint` and `expo` families, `in_out_sine`, `out_back`), a
+    cubic bezier as `[x1, y1, x2, y2]`, and an optional third item on a key for the ease of the segment that
+    arrives at it. Per-key eases exist because a pull and its release are one motion with two characters, and
+    two tweens added together is a poor way to write that.
+  - *`exp` and `pow`*: a damped oscillation needs a decay, and faking it with `(1 - p)^3` from an `out_cubic`
+    tween works but is not something an agent would find. `ringing()` is Python sugar over plain ops, so the
+    op vocabulary grows by two, not three.
+  - *`delay`*: static, on every object, inherited by adding. It is applied in `CompiledScene.env` by setting
+    `env["t"]` per node, so compiled closures are unchanged. A ref still reads the other object's value, not
+    its time. Static on purpose: an animated delay is a time remap, which is a different feature.
+  - *`polyline`*: as planned in the charts notes (points as expression pairs, `start`/`end` trim through
+    skia's `TrimPathEffect`, `smooth` as Catmull-Rom cubics), plus `closed` and `fill` so it doubles as a
+    polygon. `points` is the first list-valued property: kind `"points"`, one evaluator node returning nested
+    lists, `iter_nodes` walks into lists so dependencies and validation come for free. Not referenceable.
+  - *Group `skew`, `scale_x`, `scale_y`*: a canvas transform, so unlike the planned axes they do distort
+    strokes. Order is scale, skew, rotate, translate.
+  - *`slit_scan`*: a scene-level render effect, one clipped draw per band at `t - delay * distance`. It lives
+    in `Rasterizer.draw`, which now delegates the actual drawing to `_draw_state(t)`; `state()` is untouched.
+    Band thickness is in world units so previews at any scale look the same.
+  - Left out: a general per-band warp (the study also bent letters by displacing each band in x), compound
+    paths with holes, and refs into individual points.

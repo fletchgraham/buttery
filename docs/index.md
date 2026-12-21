@@ -31,7 +31,7 @@ hide:
 - **Built for agents.** `validate` / `state` / `preview` / `render` as a CLI, a Python API, and an MCP server.
   Every call returns `{"ok": true, ...}` or a structured error list, never a bare stack trace. A Claude Code
   skill is included.
-- **Explainer primitives.** `circle rect line text group`, and a `code` block that syntax-highlights Python and
+- **Explainer primitives.** `circle rect line polyline text group`, and a `code` block that syntax-highlights Python and
   lets spans select by token, line, or character range.
 - **Validation up front.** Structural checks from pydantic (unknown fields, arity, colors) plus semantic checks:
   unique ids, references resolve, no dependency cycles.

@@ -51,6 +51,19 @@ about with spans whose `background` tweens in and out, while the syntax coloring
 custom `theme` colors all six token kinds; the legend walks them one per beat and every token of that kind
 pulses in the code.
 
+## Kinetic bars
+
+```
+❯ Use buttery to make a kinetic type study: rows of bars where one is wide and the rest squeeze, slit-scan look.
+```
+
+![Rows of bars trading widths, each row a beat behind the one above](media/kinetic_bars.gif){ .example }
+
+[`examples/kinetic_bars.py`](https://github.com/fletchgraham/buttery/blob/main/examples/kinetic_bars.py): every
+row has the same expressions and its own `delay`; each row is a skewed group; the scene's `slit_scan` shears
+whatever moves fast; the widths ring when the row lets go; the underline is a smooth `polyline` drawn on with
+`end`.
+
 ## Smaller ones
 
 - [`bounce.py`](https://github.com/fletchgraham/buttery/blob/main/examples/bounce.py): a ball on a sine wave

@@ -33,7 +33,7 @@
 - **Built for agents.** `validate` / `state` / `preview` / `render` as a CLI, a Python API, and an MCP server.
   Every call returns `{"ok": true, ...}` or a structured error list, never a bare stack trace. A Claude Code
   skill is included.
-- **Explainer primitives.** `circle rect line text group`, and a `code` block that syntax-highlights Python and
+- **Explainer primitives.** `circle rect line polyline text group`, and a `code` block that syntax-highlights Python and
   lets spans select by token, line, or character range.
 - **Validation up front.** Structural checks from pydantic (unknown fields, arity, colors) plus semantic checks:
   unique ids, references resolve, no dependency cycles.
@@ -126,12 +126,15 @@ Shorthand strings like `"dot.r + 0.5"` parse (no `eval`) into the same op tree. 
 prints the JSON schema from `Scene.model_json_schema()`.
 
 **Coordinates**: world units, origin at center, y up. The frame is `view_width` (default 8) units wide.
-**Primitives**: `circle rect line text code group`. `text` wraps at `max_width` and honors newlines. `code` is a
+**Primitives**: `circle rect line polyline text code group`. `polyline` is a path through animatable points: open or
+closed, straight or smooth, with `start`/`end` to draw it on. `group` moves, rotates, scales (per axis too) and skews
+its children. Every object takes a `delay` in seconds, so a stagger is one number per object. `text` wraps at `max_width` and honors newlines. `code` is a
 monospace block on a fixed character grid; its `spans` select characters by `line`, by Python `token`, or by
 `chars` range and give them their own `fill`, `background` and `opacity`; `theme: "default"` (or a kind -> color
-mapping) syntax-highlights Python tokens. **Ops**: `add sub mul div neg sin cos abs min max clamp smoothstep noise`.
-**Eases**: `linear in_quad out_quad in_out_quad out_cubic in_out_cubic spring`. Colors: hex or CSS names;
-`fill`/`stroke` can be tweened between colors.
+mapping) syntax-highlights Python tokens. **Ops**: `add sub mul div neg sin cos abs exp pow min max clamp smoothstep noise`.
+**Eases**: `linear in_quad out_quad in_out_quad in_cubic out_cubic in_out_cubic in_quint out_quint in_out_quint in_expo out_expo in_out_expo in_out_sine out_back spring`, or `[x1, y1, x2, y2]` for a cubic bezier; a key can be `[t, v, ease]` to ease its own
+segment. Colors: hex or CSS names; `fill`/`stroke` can be tweened between colors. **Effects**: `slit_scan` on the
+scene draws each thin band of the frame at its own time, so fast motion shears.
 
 ## Agent surface
 
@@ -165,7 +168,7 @@ Or from the published packages, no checkout needed: `claude mcp add buttery -- n
 src/buttery/
   expr.py        AST models (Op, Tween, Ref), operator overloading, sugar (T, sin, tween, keyframes, ...)
   parse.py       shorthand parser -> AST, constant folding
-  objects.py     Circle, Rect, Line, Text, Code (+ Span), Group
+  objects.py     Circle, Rect, Line, Polyline, Text, Code (+ Span), Group
   code.py        Python tokenizer, line / token / chars selection -> character ranges, highlight themes
   scene.py       Scene, semantic checks, state(t)
   evaluate.py    compile + topological evaluation
@@ -173,7 +176,7 @@ src/buttery/
   tools.py       validate / state / preview / render (JSON in, JSON out)
   cli.py         `buttery` command
   mcp_server.py  MCP server
-examples/        bounce.py, squash_bounce.py, merge_sorted.py, rb_rotation.py, code_walk.py, syntax_theme.py (Python) and their .json, launch_demo.json
+examples/        bounce.py, squash_bounce.py, merge_sorted.py, rb_rotation.py, code_walk.py, syntax_theme.py, kinetic_bars.py (Python) and their .json, launch_demo.json
 skill/           Claude Code skill
 tests/
 ```
