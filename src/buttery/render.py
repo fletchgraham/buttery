@@ -120,8 +120,10 @@ class Rasterizer:
             c.save()
             c.translate(o["x"], o["y"])
             c.rotate(o["rotation"])
+            if o["skew"]:
+                c.skew(math.tan(math.radians(o["skew"])), 0.0)
             s = o["scale"]
-            c.scale(s, s)
+            c.scale(s * o["scale_x"], s * o["scale_y"])
             if a < 1.0:
                 c.saveLayerAlpha(None, int(round(a * 255)))
                 for child in o["children"]:

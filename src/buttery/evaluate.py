@@ -103,18 +103,23 @@ class CompiledScene:
                 nodes[f"{obj.id}.{prop}"] = (obj, prop, compile_expr(expr), deps(expr))
         self.order = _topo_order(nodes)
         self.nodes = nodes
+        delays = _delays(scene.objects, 0.0, {})
+        self.delays = [delays[key.split(".", 1)[0]] for key in self.order]  # seconds behind, per node in `order`
 
     def env(self, t: float) -> Env:
-        env: Env = {"t": float(t)}
+        t = float(t)
+        env: Env = {"t": t}
         nodes = self.nodes
-        for key in self.order:
+        for key, delay in zip(self.order, self.delays):
             obj, prop, fn, _ = nodes[key]
+            env["t"] = t - delay  # a delayed object sees an earlier time; refs still read values, not times
             try:
                 env[key] = fn(env)
             except EvalError:
                 raise
             except Exception as exc:  # noqa: BLE001 - convert everything to a located error
                 raise EvalError(obj.id, prop, t, f"{type(exc).__name__}: {exc}") from None
+        env["t"] = t
         return env
 
     def state(self, t: float) -> dict[str, Any]:
@@ -137,6 +142,17 @@ class CompiledScene:
                 resolved["start"], resolved["end"] = obj.span_range(span)  # what the selector picked
                 out["spans"].append(resolved)
         return out
+
+
+def _delays(objects: list[Any], inherited: float, out: dict[str, float]) -> dict[str, float]:
+    """Object id -> total delay: its own plus every ancestor's."""
+    for obj in objects:
+        out[obj.id] = total = inherited + obj.delay
+        if isinstance(obj, Group):
+            _delays(obj.children, total, out)
+        elif isinstance(obj, Code):
+            _delays(obj.spans, total, out)
+    return out
 
 
 def _topo_order(nodes: dict[str, tuple[SceneObject, str, Fn, set[str]]]) -> list[str]:

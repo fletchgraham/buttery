@@ -35,6 +35,11 @@ class SceneObject(BaseModel):
 
     id: str = Field(pattern=_ID_PATTERN, description="Unique id, used in references like 'dot.x'.")
     opacity: Expr = 1.0
+    delay: float = Field(
+        default=0.0,
+        description="Seconds this object runs behind the scene: its expressions see t - delay. "
+        "Adds up through groups (and from a code block to its spans).",
+    )
 
     def __init__(self, id: str | None = None, /, **data: Any) -> None:
         if id is not None:
@@ -62,7 +67,7 @@ class SceneObject(BaseModel):
     @classmethod
     def static_props(cls) -> list[str]:
         anim = cls.animatable()
-        return [n for n in cls.model_fields if n not in anim and n not in ("id", "type", "children", "spans")]
+        return [n for n in cls.model_fields if n not in anim and n not in ("id", "type", "delay", "children", "spans")]
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.id!r})"
@@ -227,13 +232,21 @@ class Code(SceneObject):
 
 
 class Group(SceneObject):
-    """Transforms children: translate(x, y), rotate (degrees), uniform scale, opacity."""
+    """Transforms children: translate(x, y), rotate (degrees), skew, scale, opacity.
+
+    `scale` is uniform; `scale_x` and `scale_y` multiply it per axis. `skew` leans the children to the right by
+    that many degrees (x += y * tan(skew)), like an italic. Children are scaled first, then skewed, then rotated,
+    then moved. Unlike `scale`, the per-axis scales and the skew distort strokes and corner radii too.
+    """
 
     type: Literal["group"] = "group"
     x: Expr = 0.0
     y: Expr = 0.0
     rotation: Expr = 0.0
     scale: Expr = 1.0
+    scale_x: Expr = 1.0
+    scale_y: Expr = 1.0
+    skew: Expr = 0.0
     children: list["AnyObject"] = Field(default_factory=list)
 
     def add(self, *objs: "SceneObject") -> "Group":
