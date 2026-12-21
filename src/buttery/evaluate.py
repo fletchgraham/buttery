@@ -6,7 +6,7 @@ import bisect
 from typing import TYPE_CHECKING, Any, Callable
 
 from .color import lerp_color, parse_color, to_hex
-from .easing import EASINGS
+from .easing import ease_fn
 from .errors import EvalError, SceneError, SceneValidationError
 from .expr import Op, Ref, Tween, deps
 from .objects import Code, Group, SceneObject, walk
@@ -21,7 +21,8 @@ Fn = Callable[[Env], Any]
 
 def compile_tween(tw: Tween) -> Fn:
     times = [k[0] for k in tw.keys]
-    ease = EASINGS[tw.ease]
+    # eases[i] shapes the segment from key i to key i + 1: the arriving key's own ease, or the tween's
+    eases = [ease_fn(k[2] if len(k) > 2 else tw.ease) for k in tw.keys[1:]]
     n = len(times)
     if tw.is_color:
         colors = [parse_color(k[1]) for k in tw.keys]  # type: ignore[arg-type]
@@ -34,7 +35,7 @@ def compile_tween(tw: Tween) -> Fn:
                 return to_hex(colors[-1])
             i = bisect.bisect_right(times, t) - 1
             t0, t1 = times[i], times[i + 1]
-            p = 1.0 if t1 == t0 else ease((t - t0) / (t1 - t0))
+            p = 1.0 if t1 == t0 else eases[i]((t - t0) / (t1 - t0))
             return to_hex(lerp_color(colors[i], colors[i + 1], p))
 
         return color_fn
@@ -51,7 +52,7 @@ def compile_tween(tw: Tween) -> Fn:
         if i >= n - 1:
             return vals[-1]
         t0, t1 = times[i], times[i + 1]
-        p = 1.0 if t1 == t0 else ease((t - t0) / (t1 - t0))
+        p = 1.0 if t1 == t0 else eases[i]((t - t0) / (t1 - t0))
         v0, v1 = vals[i], vals[i + 1]
         return v0 + (v1 - v0) * p
 
